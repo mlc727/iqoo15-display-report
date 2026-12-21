@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="color-scheme" content="light" />
+  <title>iQOO 15 / 15 Ultra 极少数设备超频闪屏问题技术排查报告</title>
+  <style>
+    :root {
+      --bg: #f5f5f3;
+      --surface: #ffffff;
+      --surface-subtle: #fafaf9;
+      --surface-hover: #f3f3f0;
+      --obsidian: #14171d;
+      --obsidian-2: #1c2029;
+      --border: rgba(17, 19, 23, 0.09);
+      --border-strong: rgba(17, 19, 23, 0.16);
+      --ink: #111317;
+      --ink-secondary: #3f4654;
+      --ink-muted: #666e7d;
+      --accent: #1e46b8;
+      --accent-hover: #173796;
+      --accent-soft: #f2f5fc;
+      --accent-border: rgba(30, 70, 184, 0.2);
+      --safe: #0e6b4f;
+      --safe-soft: #f2f9f6;
+      --safe-border: rgba(14, 107, 79, 0.2);
+      --warn: #9a3412;
+      --warn-soft: #fdf9f5;
+      --warn-border: rgba(180, 83, 9, 0.22);
+      --shadow-card: 0 1px 2px rgba(17, 19, 23, 0.04), 0 8px 24px -12px rgba(17, 19, 23, 0.08);
+      --shadow-dark: 0 1px 2px rgba(0, 0, 0, 0.18), 0 14px 32px -14px rgba(17, 19, 23, 0.42);
+      --shadow-float: 0 4px 16px -4px rgba(17, 19, 23, 0.1), 0 1px 3px rgba(17, 19, 23, 0.05);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --in-oklab: ;
+    }
+
+    @supports (background: linear-gradient(in oklab, white, black)) {
+      :root {
+        --in-oklab: in oklab;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.72;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+      display: inline-block;
+      vertical-align: -0.15em;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px 14px 64px;
+    }
+
+    /* Top Bar */
+    .back-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      font-size: 13.5px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .back-link:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .back-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shop-pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      background: var(--obsidian);
+      color: #ffffff;
+      font-size: 12.8px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .shop-pill-link:hover {
+      background: #272c38;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 26px 24px 24px;
+      margin-bottom: 14px;
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 13px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: 0 0 auto;
+    }
+
+    .eyebrow.is-safe .eyebrow-dot {
+      background: var(--safe);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(21px, 5vw, 29px);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px 14px;
+      padding: 13px 15px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin-bottom: 16px;
+    }
+
+    .meta-item strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .verdict-box {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--ink);
+      font-size: 14.5px;
+      line-height: 1.68;
+      margin-bottom: 16px;
+    }
+
+    .verdict-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .kpi {
+      background: var(--surface-subtle);
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .kpi-num {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .kpi.kpi-safe .kpi-num {
+      color: var(--safe);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.38;
+    }
+
+    /* Sticky TOC */
+    .toc-wrap {
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      margin-bottom: 14px;
+    }
+
+    .toc {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 7px 9px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-float);
+      scrollbar-width: none;
+    }
+
+    .toc::-webkit-scrollbar {
+      display: none;
+    }
+
+    .toc a {
+      flex: 0 0 auto;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .toc a:hover,
+    .toc a:active {
+      background: var(--surface-hover);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .toc a.toc-disclaimer {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    /* Sections */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 24px 24px;
+      margin-bottom: 14px;
+      scroll-margin-top: 68px;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 16px;
+      padding-bottom: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sec-num {
+      flex: 0 0 auto;
+      min-width: 28px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sec-num.safe {
+      background: var(--safe-soft);
+      border-color: var(--safe-border);
+      color: var(--safe);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 750;
+      letter-spacing: -0.018em;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    h3 {
+      margin: 20px 0 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--ink-secondary);
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .proof-list {
+      display: grid;
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .proof-item {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--ink-secondary);
+      font-size: 14.3px;
+      line-height: 1.68;
+    }
+
+    .proof-item strong {
+      color: var(--ink);
+    }
+
+    /* Container-Responsive Comparison Table (Modern Web Guidance + WebKit caption fix) */
+    .table-wrapper {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      container-type: inline-size;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .cmp-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13.5px;
+      background: var(--surface);
+      --col-2: "复现样机（多机交叉组）";
+      --col-3: "零闪屏对照机";
+      --col-4: "工程判定";
+    }
+
+    .cmp-table caption {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cmp-table thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .cmp-table tbody th,
+    .cmp-table tbody td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink-secondary);
+      vertical-align: top;
+      text-align: left;
+      line-height: 1.55;
+    }
+
+    .cmp-table tbody th {
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      background: var(--surface);
+    }
+
+    .cmp-table tbody tr:last-child th,
+    .cmp-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cmp-table tbody tr:nth-child(even) th,
+    .cmp-table tbody tr:nth-child(even) td {
+      background: #fcfcfb;
+    }
+
+    .cmp-table tbody tr.row-highlight th,
+    .cmp-table tbody tr.row-highlight td {
+      background: var(--safe-soft);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .tag-ok {
+      display: inline-block;
+      font-size: 11.8px;
+      font-weight: 600;
+      color: var(--safe);
+      background: var(--safe-soft);
+      border: 1px solid var(--safe-border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .tag-key {
+      display: inline-block;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    @container (width < 600px) {
+      .table-wrapper {
+        border: none;
+        background: transparent;
+        overflow: visible;
+      }
+
+      .cmp-table,
+      .cmp-table caption,
+      .cmp-table tbody,
+      .cmp-table tr,
+      .cmp-table th,
+      .cmp-table td {
+        display: block;
+        inline-size: 100%;
+      }
+
+      .cmp-table {
+        background: transparent;
+      }
+
+      .cmp-table caption {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        margin-bottom: 10px;
+      }
+
+      .cmp-table thead {
+        display: none;
+      }
+
+      .cmp-table tbody tr {
+        margin-bottom: 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        background: var(--surface);
+      }
+
+      .cmp-table tbody tr:last-child {
+        margin-bottom: 0;
+      }
+
+      .cmp-table tbody th {
+        background: var(--surface-subtle);
+        border-bottom: 1px solid var(--border);
+        padding: 9px 13px;
+        white-space: normal;
+        font-size: 14px;
+      }
+
+      .cmp-table tbody td {
+        padding: 8px 13px;
+        border-bottom: 1px dashed var(--border);
+        font-size: 13.3px;
+      }
+
+      .cmp-table tbody tr td:last-child {
+        border-bottom: none;
+      }
+
+      .cmp-table tbody td:nth-child(2)::before {
+        content: var(--col-2) "：";
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .cmp-table tbody td:nth-child(3)::before {
+        content: var(--col-3) "：";
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .cmp-table tbody td:nth-child(4)::before {
+        content: var(--col-4) "：";
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+    }
+
+    /* 5-Layer Cards */
+    .layer-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: var(--surface);
+    }
+
+    .layer-box:last-child {
+      margin-bottom: 0;
+    }
+
+    .layer-title {
+      background: var(--surface-subtle);
+      padding: 11px 15px;
+      font-size: 14.2px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .layer-count {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: var(--safe);
+      background: var(--safe-soft);
+      border: 1px solid var(--safe-border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .layer-items {
+      list-style: none;
+      margin: 0;
+      padding: 6px 15px 10px;
+    }
+
+    .layer-items li {
+      display: flex;
+      gap: 11px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .layer-items li:last-child {
+      border-bottom: none;
+    }
+
+    .layer-items strong {
+      color: var(--ink);
+    }
+
+    .item-idx {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    /* Diagram Box */
+    .diagram-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 14px 12px;
+      margin: 14px 0 16px;
+      text-align: center;
+    }
+
+    .diagram-box svg {
+      width: 100%;
+      max-width: 740px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .diagram-caption {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    /* Safety Section */
+    .redline-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0 20px;
+    }
+
+    .redline-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--safe);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+    }
+
+    .redline-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .redline-title .icon-svg {
+      color: var(--safe);
+    }
+
+    .redline-card p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      margin: 0;
+      line-height: 1.64;
+    }
+
+    .shield-list {
+      display: grid;
+      gap: 9px;
+      margin: 12px 0 18px;
+    }
+
+    .shield-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.66;
+    }
+
+    .shield-item strong {
+      color: var(--ink);
+    }
+
+    .shield-badge {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--safe-soft);
+      border: 1px solid var(--safe-border);
+      color: var(--safe);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .advice-box {
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-left: 3px solid var(--warn);
+      border-radius: var(--radius-md);
+      padding: 16px 17px;
+    }
+
+    .advice-box h3 {
+      margin-top: 0;
+      color: var(--warn);
+    }
+
+    .advice-box ol {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--ink-secondary);
+      font-size: 14px;
+      line-height: 1.68;
+    }
+
+    .advice-box li {
+      margin-bottom: 8px;
+    }
+
+    .advice-box li:last-child {
+      margin-bottom: 0;
+    }
+
+    .advice-box strong {
+      color: var(--ink);
+    }
+
+    /* Bottom Obsidian Shop Banner */
+    .shop-banner-report {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 18px;
+      padding: 19px 20px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(160deg var(--in-oklab), var(--obsidian-2) 0%, var(--obsidian) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: var(--shadow-dark), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .shop-banner-left {
+      flex: 1 1 300px;
+    }
+
+    .shop-banner-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d6dbe6;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-bottom: 7px;
+    }
+
+    .shop-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+      flex: 0 0 auto;
+    }
+
+    .shop-banner-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .shop-trial-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: 6px 0 6px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      color: #d1fae5;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .shop-trial-line strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .shop-trial-line .icon-svg {
+      color: #34d399;
+      margin-top: 2px;
+    }
+
+    .shop-banner-url {
+      font-size: 13px;
+      color: #dbe4ff;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .shop-banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-shop-white {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .btn-shop-white:hover {
+      background: #eceef2;
+    }
+
+    .btn-copy-light {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.07);
+      color: #e5e9f2;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-copy-light:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-copy-light.copied {
+      background: var(--safe);
+      border-color: var(--safe);
+      color: #ffffff;
+    }
+
+    /* Disclaimer Section */
+    .disclaimer-card-strong {
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-left: 3px solid var(--warn);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 19px 20px;
+      margin-bottom: 14px;
+      scroll-margin-top: 68px;
+    }
+
+    .disclaimer-card-strong h2 {
+      font-size: 16px;
+      color: var(--warn);
+      margin: 0 0 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .disclaimer-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(154, 52, 18, 0.1);
+      color: var(--warn);
+      border: 1px solid rgba(154, 52, 18, 0.2);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .disclaimer-card-strong ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink-secondary);
+      font-size: 13.8px;
+      line-height: 1.68;
+    }
+
+    .disclaimer-card-strong li {
+      margin-bottom: 6px;
+    }
+
+    .disclaimer-card-strong li strong {
+      color: var(--ink);
+    }
+
+    .btn-reopen-modal {
+      appearance: none;
+      margin-top: 11px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-reopen-modal:hover {
+      background: var(--surface-hover);
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      line-height: 1.8;
+    }
+
+    .footer a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .footer a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    /* Native Entry Safety <dialog> */
+    dialog.safety-dialog {
+      margin: auto;
+      padding: 0;
+      width: min(560px, calc(100vw - 24px));
+      max-height: min(88dvh, 720px);
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid rgba(17, 19, 23, 0.16);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 64px -16px rgba(17, 19, 23, 0.36), 0 4px 16px -4px rgba(17, 19, 23, 0.14);
+      overflow: hidden;
+    }
+
+    dialog.safety-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    dialog.safety-dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog.safety-dialog::backdrop {
+      background: rgba(17, 19, 23, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .modal-head {
+      padding: 18px 20px 15px;
+      background: var(--obsidian);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .modal-head-kicker {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      letter-spacing: 0.02em;
+      margin-bottom: 5px;
+    }
+
+    .modal-head h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.3;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: grid;
+      gap: 10px;
+      font-size: 13.6px;
+      line-height: 1.62;
+    }
+
+    .modal-block {
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+
+    .modal-block.is-safe {
+      border-left: 3px solid var(--safe);
+    }
+
+    .modal-block.is-risk {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+      border-left: 3px solid var(--warn);
+    }
+
+    .modal-block-title {
+      font-size: 13.8px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--ink);
+    }
+
+    .modal-block.is-safe .modal-block-title { color: var(--safe); }
+    .modal-block.is-risk .modal-block-title { color: var(--warn); }
+
+    .modal-block ul {
+      margin: 0;
+      padding-left: 17px;
+      color: var(--ink-secondary);
+    }
+
+    .modal-block li { margin-bottom: 4px; }
+    .modal-block li:last-child { margin-bottom: 0; }
+    .modal-block strong { color: var(--ink); }
+
+    .modal-foot {
+      padding: 14px 20px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      margin: 0;
+    }
+
+    .btn-modal-accept {
+      appearance: none;
+      width: 100%;
+      border: 1px solid var(--obsidian);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      background: var(--obsidian);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-modal-accept:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Native popover="manual" Toast */
+    .toast-popover {
+      position: fixed;
+      inset: auto auto 24px 50%;
+      transform: translateX(-50%);
+      margin: 0;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--obsidian);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: var(--shadow-dark);
+      font-size: 13px;
+      font-weight: 600;
+      max-width: calc(100vw - 28px);
+      text-align: center;
+    }
+
+    .toast-popover:not(:popover-open):not(.is-fallback-open) {
+      display: none;
+    }
+
+    @supports not selector(:popover-open) {
+      .toast-popover[popover]:not(.is-fallback-open) {
+        display: none;
+      }
+      .toast-popover.is-fallback-open {
+        display: block;
+        z-index: 999;
+      }
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition-duration: 0.01ms !important; }
+    }
+
+    @media (forced-colors: active) {
+      .hero,
+      .card,
+      .shop-banner-report,
+      .disclaimer-card-strong,
+      dialog.safety-dialog {
+        border: 1px solid CanvasText;
+        box-shadow: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        font-size: 12.8px;
+        line-height: 1.5;
+      }
+      .icon-svg {
+        width: 13px;
+        height: 13px;
+      }
+      .container {
+        padding: 8px 8px 34px;
+      }
+      .back-bar {
+        padding: 7px 9px;
+        gap: 6px;
+        margin-bottom: 8px;
+        border-radius: 10px;
+        font-size: 11.8px;
+      }
+      .back-link,
+      .shop-pill-link {
+        padding: 5px 9px;
+        font-size: 11.5px;
+      }
+      .hero,
+      .card {
+        padding: 12px 11px;
+        margin-bottom: 8px;
+        border-radius: 12px;
+        scroll-margin-top: 48px;
+      }
+      .eyebrow-row {
+        gap: 5px;
+        margin-bottom: 7px;
+      }
+      .eyebrow {
+        font-size: 10.5px;
+        padding: 2px 7px;
+      }
+      h1 {
+        font-size: 17.5px;
+        line-height: 1.26;
+        margin-bottom: 9px;
+      }
+      .meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px 8px;
+        padding: 8px 9px;
+        font-size: 11px;
+        margin-bottom: 9px;
+        border-radius: 9px;
+      }
+      .verdict-box {
+        padding: 9px 10px;
+        font-size: 12px;
+        line-height: 1.48;
+        margin-bottom: 9px;
+        border-radius: 9px;
+      }
+      .verdict-title {
+        font-size: 10.8px;
+        margin-bottom: 2px;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-radius: 10px;
+      }
+      .kpi {
+        padding: 7px 3px;
+      }
+      .kpi-num {
+        font-size: 13px;
+        margin-bottom: 2px;
+      }
+      .kpi-label {
+        font-size: 10px;
+        line-height: 1.25;
+      }
+      .toc-wrap {
+        top: 4px;
+        margin-bottom: 8px;
+      }
+      .toc {
+        padding: 5px 6px;
+        gap: 4px;
+        border-radius: 10px;
+      }
+      .toc a {
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+      .sec-head {
+        gap: 7px;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+      }
+      .sec-num {
+        min-width: 22px;
+        height: 20px;
+        font-size: 11px;
+        padding: 0 5px;
+      }
+      h2 {
+        font-size: 14.5px;
+        line-height: 1.3;
+      }
+      h3 {
+        margin: 12px 0 6px;
+        font-size: 13px;
+      }
+      p {
+        margin-bottom: 8px;
+      }
+      .proof-list {
+        gap: 7px;
+        margin: 8px 0;
+      }
+      .proof-item {
+        padding: 9px 10px;
+        font-size: 12px;
+        line-height: 1.48;
+        border-radius: 10px;
+      }
+      .cmp-table caption {
+        padding: 6px 9px;
+        font-size: 11px;
+        margin-bottom: 7px;
+      }
+      .cmp-table tbody tr {
+        margin-bottom: 7px;
+        border-radius: 9px;
+      }
+      .cmp-table tbody th {
+        padding: 7px 9px;
+        font-size: 12.5px;
+      }
+      .cmp-table tbody td {
+        padding: 6px 9px;
+        font-size: 11.6px;
+        line-height: 1.44;
+      }
+      .tag-ok,
+      .tag-key {
+        font-size: 10.5px;
+        padding: 1px 6px;
+      }
+      .layer-box {
+        margin-bottom: 8px;
+        border-radius: 10px;
+      }
+      .layer-title {
+        padding: 8px 10px;
+        font-size: 12.5px;
+      }
+      .layer-count {
+        font-size: 10.5px;
+        padding: 1px 6px;
+      }
+      .layer-items {
+        padding: 4px 10px 6px;
+      }
+      .layer-items li {
+        gap: 7px;
+        padding: 6px 0;
+        font-size: 12px;
+        line-height: 1.48;
+      }
+      .item-idx {
+        width: 20px;
+        height: 19px;
+        font-size: 10.5px;
+      }
+      .diagram-box {
+        padding: 10px 8px 8px;
+        margin: 8px 0 10px;
+        border-radius: 10px;
+      }
+      .diagram-caption {
+        font-size: 11px;
+        margin-top: 6px;
+      }
+      .redline-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        margin: 8px 0 12px;
+      }
+      .redline-card {
+        padding: 9px 9px;
+        border-radius: 10px;
+      }
+      .redline-title {
+        font-size: 12px;
+        gap: 4px;
+        margin-bottom: 4px;
+      }
+      .redline-card p {
+        font-size: 11.2px;
+        line-height: 1.42;
+      }
+      .shield-list {
+        gap: 6px;
+        margin: 8px 0 12px;
+      }
+      .shield-item {
+        padding: 9px 10px;
+        gap: 8px;
+        font-size: 12px;
+        line-height: 1.48;
+      }
+      .shield-badge {
+        width: 20px;
+        height: 20px;
+        font-size: 11px;
+      }
+      .advice-box {
+        padding: 10px 11px;
+        border-radius: 10px;
+      }
+      .advice-box ol {
+        padding-left: 16px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .advice-box li {
+        margin-bottom: 5px;
+      }
+      .shop-banner-report {
+        padding: 11px 11px;
+        gap: 8px;
+        margin-bottom: 8px;
+        border-radius: 12px;
+      }
+      .shop-banner-kicker {
+        font-size: 10.5px;
+        padding: 2px 7px;
+        margin-bottom: 4px;
+      }
+      .shop-banner-title {
+        font-size: 14px;
+      }
+      .shop-trial-line {
+        padding: 6px 8px;
+        font-size: 11.4px;
+        line-height: 1.44;
+      }
+      .shop-banner-url {
+        font-size: 11.2px;
+      }
+      .shop-banner-actions {
+        width: 100%;
+        gap: 6px;
+      }
+      .btn-shop-white,
+      .btn-copy-light {
+        flex: 1 1 auto;
+        font-size: 12px;
+        padding: 7px 10px;
+      }
+      .disclaimer-card-strong {
+        padding: 11px 11px;
+        margin-bottom: 8px;
+        border-radius: 12px;
+      }
+      .disclaimer-card-strong h2 {
+        font-size: 13.5px;
+        margin-bottom: 6px;
+      }
+      .disclaimer-card-strong ul {
+        padding-left: 15px;
+        font-size: 11.8px;
+        line-height: 1.48;
+      }
+      .btn-reopen-modal {
+        margin-top: 8px;
+        font-size: 11.5px;
+        padding: 6px 10px;
+      }
+      .footer {
+        font-size: 11.2px;
+        margin-top: 14px;
+        padding-top: 12px;
+      }
+      dialog.safety-dialog {
+        width: calc(100vw - 16px);
+        max-height: 90dvh;
+        border-radius: 12px;
+      }
+      .modal-head {
+        padding: 11px 13px 10px;
+      }
+      .modal-head h1 {
+        font-size: 15px;
+      }
+      .modal-body {
+        padding: 10px 12px;
+        gap: 7px;
+        font-size: 11.8px;
+        line-height: 1.46;
+      }
+      .modal-block {
+        padding: 8px 10px;
+      }
+      .modal-foot {
+        padding: 9px 12px 11px;
+      }
+      .btn-modal-accept {
+        padding: 9px 12px;
+        font-size: 13px;
+      }
+    }
+
+    @media (max-width: 340px) {
+      .kpi-grid,
+      .meta-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .redline-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <dialog id="safetyModal" class="safety-dialog" closedby="none" aria-labelledby="safetyModalTitle">
+    <div class="modal-head">
+      <div class="modal-head-kicker">阅读排查报告前 · 安全与免责告知</div>
+      <h1 id="safetyModalTitle">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+        安全提醒与免责声明
+      </h1>
+    </div>
+    <div class="modal-body">
+      <div class="modal-block is-safe">
+        <div class="modal-block-title">一、安全底线（零加压 · 100% 可逆）</div>
+        <ul>
+          <li>本模块严守<strong>零硬件加压、零改写不可逆出厂数据、零破坏系统分区、零开机自启超频</strong>红线；遇闪烁或细纹请立即点击「一键恢复原厂」或重启手机退回原厂 144Hz 停用。</li>
+        </ul>
+      </div>
+      <div class="modal-block is-risk">
+        <div class="modal-block-title">二、免责声明与正版提示</div>
+        <ul>
+          <li>极少数设备高刷闪屏已通过 15 项控制变量排除软件因素，实锤为<strong>屏幕自身出厂硬件硅片体质（工艺角）上限，绝非模块软件问题</strong>；本模块严守零硬件加压拒绝伤屏硬撑，<strong>⚠️ 虚拟卡密一经售出，永久版不支持任何理由退款，请务必先在官方卡网拍 1 天限时体验卡实测本机屏幕硬件体质</strong>，确认稳跑不闪、满意后再入永久版。异常强行使用或使用二改/盗版包导致的一切损失由使用者自行承担。</li>
+          <li>唯一原作者：<strong>该睡觉了（酷安喵咪喵喵喵咪）</strong> · 官方自助卡网：<strong class="mono">https://hsfaka.cn/shop/BJPJYI11</strong>。</li>
+        </ul>
+      </div>
+    </div>
+    <form class="modal-foot" method="dialog" id="safetyModalForm">
+      <button type="submit" value="accept" id="btnAcceptModal" class="btn-modal-accept" autofocus>我已充分阅读安全提醒与免责声明，继续查看报告</button>
+    </form>
+  </dialog>
+
+  <div class="container">
+    <div class="back-bar">
+      <a class="back-link" href="./index.html">← 返回模块官方介绍主页</a>
+      <div class="back-actions">
+        <a class="shop-pill-link" href="https://hsfaka.cn/shop/BJPJYI11" target="_blank" rel="noopener noreferrer">官方卡网购买 ↗</a>
+      </div>
+    </div>
+
+    <!-- Hero -->
+    <header class="hero">
+      <div class="eyebrow-row">
+        <span class="eyebrow"><span class="eyebrow-dot"></span>技术排查定案报告</span>
+        <span class="eyebrow is-safe"><span class="eyebrow-dot"></span>零硬件加压 · 安全合规</span>
+        <span class="eyebrow mono">更新日期：2026-12-19</span>
+      </div>
+
+      <h1>iQOO 15 / iQOO 15 Ultra 极少数设备超频闪屏问题技术排查报告</h1>
+
+      <div class="meta-grid">
+        <div class="meta-item"><strong>适用机型：</strong>iQOO 15 / iQOO 15 Ultra</div>
+        <div class="meta-item"><strong>覆盖系统：</strong>OriginOS 6 / OriginOS 7</div>
+        <div class="meta-item"><strong>排查方法：</strong>双队列控制变量实测 + 15 项排除</div>
+        <div class="meta-item"><strong>硬件底线：</strong>零加压 · 零永久改写 · 零残留</div>
+      </div>
+
+      <div class="verdict-box">
+        <div class="verdict-title">正式定案结论</div>
+        <strong>全部 15 项软件、设置、系统环境与标准链路变量已逐一排除</strong>；该现象实锤为极少数屏幕硬件个体在「零加压」条件下的半导体工艺角（Process Corner）物理余量上限，属客观硬件体质差异，并非软件故障、第三方模块冲突或历史版本残留。
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-num">15 / 15</div>
+          <div class="kpi-label">软件与链路变量排除</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num">7+ 组</div>
+          <div class="kpi-label">多机跨系统对照样本</div>
+        </div>
+        <div class="kpi kpi-safe">
+          <div class="kpi-num">0 加压</div>
+          <div class="kpi-label">严守原厂供电红线</div>
+        </div>
+        <div class="kpi kpi-safe">
+          <div class="kpi-num">100%</div>
+          <div class="kpi-label">退回 144Hz 无痕复原</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sticky TOC -->
+    <nav class="toc-wrap" aria-label="章节导航">
+      <div class="toc">
+        <a href="#sec-1">一、核心摘要</a>
+        <a href="#sec-2">二、控制变量对撞表</a>
+        <a href="#sec-3">三、5 层 15 项排除</a>
+        <a href="#sec-4">四、物理机理剖析</a>
+        <a href="#sec-5">五、多维安全保障</a>
+        <a class="toc-disclaimer" href="#sec-disclaimer">免责声明</a>
+      </div>
+    </nav>
+
+    <!-- Section 1 -->
+    <section class="card" id="sec-1">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>核心定案摘要</h2>
+      </div>
+      <p>
+        针对极少数用户反馈的「开启 165Hz / 188Hz 后出现闪屏或水平细纹，切回原厂 144Hz 立即完全恢复正常」这一现象，我们联合多位正常使用机友与复现机友，完成了跨机型（标准版与 Ultra）、跨系统世代（OriginOS 6 与 OriginOS 7）的系统性控制变量排查，累计采集 <strong>7 组典型复现样机</strong> 与 <strong>多台同环境零闪屏对照机</strong> 做交叉比对。
+      </p>
+      <div class="proof-list">
+        <div class="proof-item">
+          <strong>铁证 1 · 剥离一切软件与环境因素后依然复现：</strong>
+          即使在复现样机上执行<strong>整机双清并跨大版本降级重装</strong>，或在<strong>仅保留极简基础环境（零第三方框架与扩展）、标准传输链路模式、近满亮度（约 93% 亮度）、关闭各类显示增强/补偿开关、且全程零通信报错</strong>的纯净条件下，闪屏依然稳定出现。
+        </div>
+        <div class="proof-item">
+          <strong>铁证 2 · 同机同环境同批次单变量对撞成立：</strong>
+          在机型、系统世代、屏幕公开批次标识、原厂出厂基准状态、亮度与调光设置、标准传输链路及实测帧周期几乎完全一致的两台设备上，零闪屏对照机可长期满载 188Hz 零异常运行，而复现样机在任意高频档位下均出现闪烁或细纹（即使开启自适应省电降低有效刷新率后仅略有减轻、无法根除），一旦退回原厂 144Hz 则瞬间 100% 恢复完美。
+        </div>
+      </div>
+      <p>
+        按工程排除法逻辑，所有软件与常规配置变量已 100% 清零，唯一剩余变量即为屏幕面板及驱动芯片个体的物理高频耐受余量。
+      </p>
+    </section>
+
+    <!-- Section 2 -->
+    <section class="card" id="sec-2">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>决定性控制变量对撞表（复现样机 vs 零闪屏对照机）</h2>
+      </div>
+      <p>以下对比数据均在同代系统及<strong>标准传输链路保底模式</strong>下实机采集：</p>
+      <div tabindex="0" role="region" aria-labelledby="cmpTableCaption" class="table-wrapper">
+        <table class="cmp-table">
+          <caption id="cmpTableCaption">同代系统与标准传输链路保底模式下的 13 项实机控制变量交叉对照</caption>
+          <thead>
+            <tr>
+              <th scope="col">对照维度</th>
+              <th scope="col">复现样机（多机交叉组）</th>
+              <th scope="col">零闪屏对照机</th>
+              <th scope="col">工程判定</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">机型与系统覆盖</th>
+              <td>标准版与 Ultra、OriginOS 6 与 7 均有复现</td>
+              <td>同机型、同系统版本零异常</td>
+              <td><span class="tag-ok">排除机型/系统差异</span></td>
+            </tr>
+            <tr>
+              <th scope="row">屏幕公开批次标识</th>
+              <td>与零闪屏对照机完全一致</td>
+              <td>基准一致</td>
+              <td><span class="tag-ok">排除公开批次差异</span></td>
+            </tr>
+            <tr>
+              <th scope="row">历史版本与系统数据</th>
+              <td>实测<strong>清空全部数据并跨大版本降级重装</strong>仍复现</td>
+              <td>正常升级覆盖零异常</td>
+              <td><span class="tag-ok">彻底排除历史残留</span></td>
+            </tr>
+            <tr>
+              <th scope="row">第三方插件与框架</th>
+              <td>实测仅保留极简 4 个基础项（零框架、零外挂）仍复现</td>
+              <td>多插件共存零异常</td>
+              <td><span class="tag-ok">彻底排除模块冲突</span></td>
+            </tr>
+            <tr>
+              <th scope="row">系统刷新率仲裁</th>
+              <td>多台复现样机核验无外部强制锁帧干扰</td>
+              <td>无冲突</td>
+              <td><span class="tag-ok">彻底排除外部锁帧</span></td>
+            </tr>
+            <tr>
+              <th scope="row">亮度与调光设置</th>
+              <td>覆盖低亮、中亮及约 <strong>93% 近满亮</strong>；调光状态一致</td>
+              <td>同设置零异常</td>
+              <td><span class="tag-ok">排除低亮/调光冲突</span></td>
+            </tr>
+            <tr>
+              <th scope="row">显示补偿类开关</th>
+              <td>实测关闭相关显示补偿后依然复现</td>
+              <td>同设置零异常</td>
+              <td><span class="tag-ok">排除软件补偿干扰</span></td>
+            </tr>
+            <tr>
+              <th scope="row">传输链路压力</th>
+              <td>切换至与原厂 144Hz 等效的标准链路保底模式后仍复现</td>
+              <td>同模式零异常</td>
+              <td><span class="tag-ok">排除高带宽链路敏感</span></td>
+            </tr>
+            <tr>
+              <th scope="row">实测刷新周期余量</th>
+              <td>与对照机偏差 &lt;0.1%，甚至周期更宽松个体同样复现</td>
+              <td>基准余量零异常</td>
+              <td><span class="tag-ok">排除频偏/余量不足</span></td>
+            </tr>
+            <tr>
+              <th scope="row">通信与运行健康度</th>
+              <td>复现全程通信错误计数 = <strong>0</strong>，运行态零异常中断</td>
+              <td>全程 0 错误</td>
+              <td><span class="tag-ok">排除通信误码/中断</span></td>
+            </tr>
+            <tr>
+              <th scope="row">出厂原厂态基准</th>
+              <td>复现样机原厂 144Hz 基础状态与对照机完全一致</td>
+              <td>基准一致</td>
+              <td><span class="tag-ok">排除出厂基准错配</span></td>
+            </tr>
+            <tr>
+              <th scope="row">自适应低刷省电对照</th>
+              <td>有效刷新率明显下降后闪烁略有减轻并转为细纹，<strong>仍存在</strong></td>
+              <td>正常无闪</td>
+              <td><span class="tag-ok">排除单一高刷模式</span></td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">切回原厂 144Hz</th>
+              <td><strong>立即 100% 恢复正常，零闪屏、零细纹</strong></td>
+              <td>100% 正常</td>
+              <td><span class="tag-key">锁定高频物理边界</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 3 -->
+    <section class="card" id="sec-3">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>全链路 5 层 15 项排查排除清单</h2>
+      </div>
+      <p>排查严格覆盖手机显示链路从系统环境到底层面板的完整结构，逐项完成实机证伪：</p>
+
+      <div class="layer-box">
+        <div class="layer-title">
+          <span>第 1 层 · 系统与环境层</span>
+          <span class="layer-count">5 / 5 已排除</span>
+        </div>
+        <ul class="layer-items">
+          <li><span class="item-idx">01</span><div><strong>系统大版本差异：</strong>OriginOS 6 与 OriginOS 7 均表现出「正常机恒稳、复现机恒闪」的一致规律。</div></li>
+          <li><span class="item-idx">02</span><div><strong>机型差异：</strong>iQOO 15 标准版与 iQOO 15 Ultra 均存在零闪屏对照机与复现个体。</div></li>
+          <li><span class="item-idx">03</span><div><strong>老版本残留与系统脏数据：</strong>复现样机经实测<strong>全盘双清 + 跨大版本降级重装</strong>后仍稳定复现，且复核历代发布包均不改写永久系统分区，彻底否定「历史残留」猜想。</div></li>
+          <li><span class="item-idx">04</span><div><strong>第三方插件/框架干扰：</strong>采集到无任何第三方框架与增强插件的极简复现样机，确认与外围模块无关。</div></li>
+          <li><span class="item-idx">05</span><div><strong>外部强制锁帧冲突：</strong>核验系统显示调度状态，排除第三方锁帧工具干扰为主因。</div></li>
+        </ul>
+      </div>
+
+      <div class="layer-box">
+        <div class="layer-title">
+          <span>第 2 层 · 显示设置与调光层</span>
+          <span class="layer-count">4 / 4 已排除</span>
+        </div>
+        <ul class="layer-items">
+          <li><span class="item-idx">06</span><div><strong>公开屏幕批次标识差异：</strong>复现样机与零闪对照机公开屏幕批次标识完全一致。</div></li>
+          <li><span class="item-idx">07</span><div><strong>低亮度频闪与调光模式：</strong>在低亮、中亮及约 93% 近满亮度下均复现，且高刷/类 DC 等调光选项与正常机完全相同。</div></li>
+          <li><span class="item-idx">08</span><div><strong>温控相关显示策略：</strong>在温控显示调节处于关闭/零档状态下依然复现。</div></li>
+          <li><span class="item-idx">09</span><div><strong>亮度补偿开关：</strong>关闭亮度补偿选项后现象无实质消除。</div></li>
+        </ul>
+      </div>
+
+      <div class="layer-box">
+        <div class="layer-title">
+          <span>第 3 层 · 画面合成与传输链路层</span>
+          <span class="layer-count">4 / 4 已排除</span>
+        </div>
+        <ul class="layer-items">
+          <li><span class="item-idx">10</span><div><strong>显示画面区域完整性：</strong>全量核验合成输出区域完整无缺损，排除局部区域刷新错位。</div></li>
+          <li><span class="item-idx">11</span><div><strong>高速传输链路压力：</strong>切换至「165Hz 原厂链路保底」模式后依然复现，排除高速链路提速导致信号不稳。</div></li>
+          <li><span class="item-idx">12</span><div><strong>实测刷新周期离散度：</strong>复现机与正常机实测周期高度一致，且更宽松周期个体及多档刷新率均复现。</div></li>
+          <li><span class="item-idx">13</span><div><strong>运行稳定性与通信误码：</strong>闪屏期间显示通信零误码、运行态无异常中断或掉线。</div></li>
+        </ul>
+      </div>
+
+      <div class="layer-box">
+        <div class="layer-title">
+          <span>第 4 层 · 面板出厂基准与刷新工作态层</span>
+          <span class="layer-count">2 / 2 已排除</span>
+        </div>
+        <ul class="layer-items">
+          <li><span class="item-idx">14</span><div><strong>原厂 144Hz 基础状态一致：</strong>核对复现机在原厂 144Hz 下的出厂基础参数，与零闪对照机一致，排除个体出厂基准错位。</div></li>
+          <li><span class="item-idx">15</span><div><strong>固定高刷 vs 自适应省电刷新对照：</strong>实测开启自适应省电降低有效刷新率后，闪烁幅度因单位时间刷新次数减少而略有减轻、形态转为稀疏细纹，但<strong>未能根除</strong>；进一步排除了「仅因固定高频模式触发」的可能。</div></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 4 -->
+    <section class="card" id="sec-4">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>半导体与 OLED 显示物理原理剖析</h2>
+      </div>
+      <p>
+        这一现象与处理器、显卡超频中普遍存在的<strong>半导体硅片工艺角（Silicon Process Corner）与出厂良率分选（Binning）机制</strong>完全一致：
+      </p>
+
+      <!-- Precision Semiconductor Process Corner Diagram -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 720 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="半导体工艺角分布与原厂144Hz及零加压高频余量示意图">
+          <defs>
+            <linearGradient id="bellFill" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#9a3412" stop-opacity="0.2" />
+              <stop offset="17%" stop-color="#9a3412" stop-opacity="0.14" />
+              <stop offset="19%" stop-color="#0e6b4f" stop-opacity="0.13" />
+              <stop offset="100%" stop-color="#1e46b8" stop-opacity="0.18" />
+            </linearGradient>
+          </defs>
+          <!-- Subtle horizontal reference grid -->
+          <line x1="48" y1="186" x2="676" y2="186" stroke="#cbd2dc" stroke-width="1.2" />
+          <line x1="48" y1="136" x2="676" y2="136" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3,4" />
+          <line x1="48" y1="86" x2="676" y2="86" stroke="#e5e7eb" stroke-width="1" stroke-dasharray="3,4" />
+          <!-- Normal distribution curve -->
+          <path d="M 58 186 C 110 184, 165 152, 235 90 C 295 38, 335 30, 365 30 C 395 30, 435 38, 495 90 C 565 152, 620 184, 666 186 Z" fill="url(#bellFill)" stroke="#14171d" stroke-width="1.8" />
+          <!-- Stock 144Hz factory pass threshold -->
+          <line x1="78" y1="42" x2="78" y2="196" stroke="#0e6b4f" stroke-width="1.6" stroke-dasharray="4,3" />
+          <rect x="44" y="16" width="136" height="24" rx="5" fill="#ffffff" stroke="#0e6b4f" stroke-opacity="0.45" />
+          <text x="112" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0e6b4f">原厂 144Hz 出厂合格线</text>
+          <!-- Zero-overvolt 165/188Hz threshold -->
+          <line x1="178" y1="48" x2="178" y2="196" stroke="#9a3412" stroke-width="1.6" stroke-dasharray="4,3" />
+          <rect x="132" y="54" width="152" height="24" rx="5" fill="#ffffff" stroke="#9a3412" stroke-opacity="0.45" />
+          <text x="208" y="70" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">零加压 165/188Hz 余量线</text>
+          <!-- Region labels -->
+          <text x="128" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">极少数边缘体质</text>
+          <text x="128" y="179" text-anchor="middle" font-size="10.5" fill="#666e7d">144Hz 达标 / 高频临界</text>
+          <text x="415" y="118" text-anchor="middle" font-size="14" font-weight="700" fill="#111317">绝大多数余量充裕面板</text>
+          <text x="415" y="138" text-anchor="middle" font-size="12" fill="#3f4654">零加压即可长期稳跑 165Hz / 188Hz</text>
+          <!-- Axis labels -->
+          <text x="112" y="218" text-anchor="middle" font-size="11.5" fill="#666e7d">慢速工艺角（边缘）</text>
+          <text x="365" y="218" text-anchor="middle" font-size="11.5" fill="#666e7d">典型工艺角（主体分布）</text>
+          <text x="605" y="218" text-anchor="middle" font-size="11.5" fill="#666e7d">快速工艺角（高余量）</text>
+        </svg>
+        <div class="diagram-caption">图示：同型号屏幕均按原厂 144Hz 标称线验收出货，零加压超频时个体物理余量服从自然工艺角分布</div>
+      </div>
+
+      <div class="proof-list">
+        <div class="proof-item">
+          <strong>1. 同一公开批次内仍存在晶圆级个体体质离散：</strong>
+          OLED 面板的驱动芯片与玻璃基板像素阵列在半导体制造过程中天然存在快/中/慢工艺角分布。面板厂与整机厂仅以<strong>原厂标称 144Hz</strong> 作为出厂合格筛选标准，所有能在 144Hz 稳定达标的屏幕均会归入同一批次交付，不会针对 165Hz / 188Hz 做超规余量分选。
+        </div>
+        <div class="proof-item">
+          <strong>2. 高频扫描周期压缩带来客观硬件余量门槛：</strong>
+          相比原厂 144Hz，运行在 165Hz / 188Hz 时面板每帧、每行像素的响应与充电时间窗口压缩约 <strong>12.8%～23.4%</strong>。在不提高任何硬件供电电压的前提下，绝大多数余量充裕的屏幕可长期零异常运行；极少数处于工艺角边缘体质的屏幕则会在供电与像素充电临界区出现画面闪烁或水平细纹。
+        </div>
+        <div class="proof-item">
+          <strong>3. 与实测「降有效刷新变细纹、回 144Hz 秒恢复」高度自洽：</strong>
+          开启自适应省电降低单位时间有效刷新次数时，瞬态负载随之减少，原先密集的闪烁稀释并收窄为细小线条；但由于每个有效刷新帧的单行时间窗口仍处于高频级别，细纹无法彻底消失；一旦退回原厂 144Hz，时间窗口与供电余量立即回到出厂验收安全区间，画面毫秒级恢复 100% 完美。
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5 -->
+    <section class="card" id="sec-5">
+      <div class="sec-head">
+        <span class="sec-num safe">05</span>
+        <h2>多维度安全保障体系与工程红线声明</h2>
+      </div>
+      <p>
+        我们始终把<strong>屏幕硬件寿命、整机防砖底线与用户数据安全</strong>置于刷新率体验之上。即便面对极少数硬件体质边缘机型，我们也绝不以妥协安全性换取勉强兼容：
+      </p>
+
+      <h3>1. 硬件与系统「四不」绝对红线</h3>
+      <div class="redline-grid">
+        <div class="redline-card">
+          <div class="redline-title">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            绝不硬件加压（零伤屏）
+          </div>
+          <p>全程严格维持屏幕原厂出厂供电标准，绝不通过拉高驱动或发光供电电压去硬撑边缘体质面板，从根源杜绝烧屏加剧、异常发热与发光材料不可逆加速老化。</p>
+        </div>
+        <div class="redline-card">
+          <div class="redline-title">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            绝不改写不可逆出厂数据
+          </div>
+          <p>绝不触碰或改写屏幕与主板的任何出厂永久校准区，不产生任何不可逆硬件参数变更，保持硬件出厂原生状态。</p>
+        </div>
+        <div class="redline-card">
+          <div class="redline-title">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            绝不破坏系统永久分区
+          </div>
+          <p>全程不篡改系统底层只读分区、不残留非法系统配置，切回原厂或卸载后 <strong>100% 恢复出厂原貌</strong>。</p>
+        </div>
+        <div class="redline-card">
+          <div class="redline-title">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            绝不开机强制自启超频
+          </div>
+          <p>严格坚持「零开机自启超频」原则，每次关机重启后一律以 100% 原厂安全刷新率点亮进桌面，彻底切断开机卡死或黑屏循环风险。</p>
+        </div>
+      </div>
+
+      <h3>2. 全生命周期主动防护与 Fail-Safe 熔断自救</h3>
+      <div class="shield-list">
+        <div class="shield-item">
+          <span class="shield-badge">1</span>
+          <div><strong>启动期异常自动熔断：</strong>内置启动健康校验与防异常熔断机制，在任何极端环境或系统升级变动下，只要未检测到正常进入系统桌面，下次启动即自动安全跳过并回落至纯原厂状态，严守零变砖底线。</div>
+        </div>
+        <div class="shield-item">
+          <span class="shield-badge">2</span>
+          <div><strong>启用前严格兼容自检（不匹配即拒载）：</strong>每次安装与启用前都会先对本机机型与系统环境执行完整自检，只要检测到环境不匹配便主动拦截并保持原厂状态，宁可不启用也绝不盲目强行运行。</div>
+        </div>
+        <div class="shield-item">
+          <span class="shield-badge">3</span>
+          <div><strong>运行期温控与显示健康实时守卫：</strong>高频运行期间持续监测整机温度与显示通信健康度，一旦触发高温阈值或检测到任何异常状态，立即自动降档或退回原厂 144Hz 保护硬件。</div>
+        </div>
+        <div class="shield-item">
+          <span class="shield-badge">4</span>
+          <div><strong>休眠/唤醒平滑安全隔离：</strong>进入熄屏休眠前自动安全退回原厂基准状态，亮屏后经稳定冷却窗口再平滑恢复，杜绝休眠态异常残影或状态错乱。</div>
+        </div>
+        <div class="shield-item">
+          <span class="shield-badge">5</span>
+          <div><strong>切换超时自动回滚与一键彻底复原：</strong>支持异常未确认自动回退原厂机制，并随时可通过「一键恢复原厂」在数秒内完整退回原厂 144Hz，全程可逆、可控、无后顾之忧。</div>
+        </div>
+      </div>
+
+      <div class="advice-box">
+        <h3>3. 给遇到此类现象机友的明确建议</h3>
+        <ol>
+          <li><strong>切勿继续双清、刷机或降级：</strong>已通过实机彻底证伪，软件重装与系统降级无法改变屏幕硬件体质，请避免无谓折腾与数据损失。</li>
+          <li><strong>快速自检确认：</strong>若您在开启「165Hz 原厂链路保底」并按提示重载后，于正常亮度下依然持续出现闪烁或水平细纹，而切回原厂 144Hz 立刻完全恢复正常，即可判定该屏幕个体硬件体质不兼容零加压高频超频。</li>
+          <li><strong>无损退回原厂 &amp; 务必先用 1 天限时体验卡测硬件体质（永久版不退款）：</strong>若实测确认本机属于极少数屏幕硬件边缘体质（绝非模块软件故障，仅因坚持零加压不违规升压硬撑），直接点击「一键恢复原厂」退回 144Hz 或卸载模块即可（<strong>100% 零残留，不影响原厂 144Hz 显示与屏幕寿命</strong>）。<strong>⚠️ 激活卡密属虚拟商品，一经售出永久版不支持任何理由退款，请新机友务必优先在官方卡网拍低门槛 1 天限时体验卡实机测试本机屏幕硬件体质</strong>，确认稳跑不闪、满意后再升级永久版。</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="shop-banner-report" aria-label="官方正版卡网入口">
+      <div class="shop-banner-left">
+        <span class="shop-banner-kicker"><span class="shop-live-dot"></span>官方正版卡网 · 24h 自动发货 · 1 卡 1 机</span>
+        <div class="shop-banner-title">唯一官方自助发卡商城</div>
+        <div class="shop-trial-line">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          <span><strong>⚠️ 请务必先拍 1 天限时体验卡测体质（永久版不支持任何理由退款）：</strong>极少数闪屏源于屏幕自身出厂体质上限（非模块软件问题，坚持零加压不伤屏），<strong>虚拟卡密一经售出，永久版不支持任何理由退款</strong>；官方卡网专设低门槛 <strong>1 天限时体验卡</strong>（与永久版全功能一致），请先实测本机体质稳跑不闪、满意后再入永久版无缝升级！</span>
+        </div>
+        <div class="shop-banner-url mono">https://hsfaka.cn/shop/BJPJYI11</div>
+      </div>
+      <div class="shop-banner-actions">
+        <a class="btn-shop-white" href="https://hsfaka.cn/shop/BJPJYI11" target="_blank" rel="noopener noreferrer">前往官方卡网 ↗</a>
+        <button type="button" class="btn-copy-light btn-copy" data-copy="https://hsfaka.cn/shop/BJPJYI11" data-copy-label="官方卡网链接">复制卡网链接</button>
+      </div>
+    </section>
+
+    <section class="disclaimer-card-strong" id="sec-disclaimer">
+      <h2><span class="disclaimer-tag">重要免责声明</span> 安全提醒与免责声明</h2>
+      <ul>
+        <li><strong>知情自愿原则：</strong>屏幕高刷超频属于进阶玩机显示调校，购买、安装、激活及使用即视为已充分知悉并同意全部安全提醒与免责条款。</li>
+        <li><strong>屏幕硬件体质差异与永久版不退款声明：</strong>本模块已 15 项全栈排除软件与链路问题并严守零硬件加压红线，极少数高刷闪屏实锤为屏幕自身出厂半导体工艺角（硬件体质）物理上限，绝非模块未做好；<strong>⚠️ 激活卡密属一次性虚拟数字商品，一经售出，永久版不支持任何理由退款（含体质不兼容、误拍或环境不符等）</strong>，请务必先在官方卡网购 <strong>1 天限时体验卡</strong> 实机测试本机屏幕硬件体质，确认稳定不闪、满意后再购买永久版直接覆盖升级，如遇边缘体质闪屏请立即点「一键恢复原厂」退回 144Hz 停用。</li>
+        <li><strong>责任边界与防倒卖：</strong>因异常强行使用、硬件老化或使用第三方二改/盗版包产生的任何直接或间接损失由使用者自行承担；严禁拼单、倒卖与二改换皮，违者隐形水印溯源永久拉黑。</li>
+      </ul>
+      <button type="button" class="btn-reopen-modal" data-open-modal="safety">重新查看安全与免责弹窗</button>
+    </section>
+
+    <footer class="footer">
+      <div><strong>iQOO 15 / iQOO 15 Ultra 屏幕超频</strong> · 唯一原作者：该睡觉了（酷安喵咪喵喵喵咪）</div>
+      <div>
+        官方卡网：<a href="https://hsfaka.cn/shop/BJPJYI11" target="_blank" rel="noopener noreferrer" class="mono">https://hsfaka.cn/shop/BJPJYI11</a>
+        · <a href="./index.html">返回官方介绍主页</a>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" popover="manual" class="toast-popover" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "iq15_oc_safety_ack_v2";
+      var modalEl = document.getElementById("safetyModal");
+      var toastEl = document.getElementById("toast");
+      var timer = null;
+      var hasNativePopover = typeof HTMLElement !== "undefined" && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
+
+      function hideToast() {
+        if (!toastEl) return;
+        if (hasNativePopover && typeof toastEl.hidePopover === "function") {
+          try { toastEl.hidePopover(); } catch (e) {}
+        }
+        toastEl.classList.remove("is-fallback-open");
+      }
+
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        if (hasNativePopover && typeof toastEl.showPopover === "function") {
+          try { toastEl.showPopover(); } catch (e) { toastEl.classList.add("is-fallback-open"); }
+        } else {
+          toastEl.classList.add("is-fallback-open");
+        }
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(hideToast, 2200);
+      }
+
+      function openSafetyModal() {
+        if (!modalEl) return;
+        if (typeof modalEl.showModal === "function") {
+          if (!modalEl.open) modalEl.showModal();
+        } else {
+          modalEl.setAttribute("open", "");
+        }
+      }
+
+      function isAcked() {
+        try { return sessionStorage.getItem(STORAGE_KEY) === "1"; } catch (e) { return false; }
+      }
+
+      function markAcked() {
+        try { sessionStorage.setItem(STORAGE_KEY, "1"); } catch (e) {}
+      }
+
+      if (modalEl) {
+        modalEl.addEventListener("cancel", function (ev) {
+          if (!isAcked()) ev.preventDefault();
+        });
+        modalEl.addEventListener("close", function () {
+          var rv = modalEl.returnValue;
+          modalEl.returnValue = "";
+          if (rv === "accept") {
+            markAcked();
+            showToast("已确认安全提醒与免责声明");
+          }
+        });
+        if (!isAcked()) {
+          openSafetyModal();
+        }
+      }
+
+      var openers = document.querySelectorAll("[data-open-modal='safety']");
+      for (var k = 0; k < openers.length; k++) {
+        openers[k].addEventListener("click", openSafetyModal);
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      var btns = document.querySelectorAll(".btn-copy[data-copy]");
+      for (var i = 0; i < btns.length; i++) {
+        (function (btn) {
+          btn.addEventListener("click", function () {
+            var val = btn.getAttribute("data-copy") || "";
+            var label = btn.getAttribute("data-copy-label") || "链接";
+            var done = function () {
+              var old = btn.textContent;
+              btn.textContent = "已复制 ✓";
+              btn.classList.add("copied");
+              showToast("已复制" + label + "：" + val);
+              setTimeout(function () {
+                btn.textContent = old;
+                btn.classList.remove("copied");
+              }, 1800);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(val).then(done, function () {
+                if (fallbackCopy(val)) done();
+              });
+            } else if (fallbackCopy(val)) {
+              done();
+            }
+          });
+        })(btns[i]);
+      }
+    })();
+  </script>
+</body>
+</html>
